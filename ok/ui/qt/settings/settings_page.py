@@ -3,7 +3,7 @@
 A section list on the left jumps to, and follows, the sections on the right.
 """
 
-from PySide6.QtCore import QCoreApplication, Qt
+from PySide6.QtCore import QCoreApplication, QTimer, Qt
 from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from ok import og
@@ -75,6 +75,13 @@ class SettingsPage(QWidget):
         self.column.addStretch(1)
         if self.anchors:
             self.anchors[0].setChecked(True)
+
+        # A hotkey can change a setting (e.g. the overlay window); keep the
+        # controls showing the stored value so the page never contradicts it.
+        self.refresh_timer = QTimer(self)
+        self.refresh_timer.setInterval(1000)
+        self.refresh_timer.timeout.connect(self.refresh_values)
+        self.refresh_timer.start()
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(28, 20, 12, 0)
@@ -157,6 +164,11 @@ class SettingsPage(QWidget):
                     continue
                 self.sections.append(section)
                 self._add_section(_app_tr(group), section)
+
+    def refresh_values(self) -> None:
+        """Refresh every section so the controls match the stored config."""
+        for section in self.sections:
+            section.refresh_values()
 
     # --- navigation -----------------------------------------------------------
 

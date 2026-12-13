@@ -170,3 +170,13 @@ class ConfigSection(QWidget):
                     self.config[key] = self.option.default_config[key]
         for form in self.forms:
             form.update_config()
+
+    def refresh_values(self) -> None:
+        """Re-read the config into the controls; a hotkey may have changed a value."""
+        for form in self.forms:
+            for widget in form.config_widgets:
+                if widget.hasFocus():
+                    continue
+                update = getattr(widget, 'update_value', None)
+                if callable(update):
+                    update()

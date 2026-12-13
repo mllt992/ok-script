@@ -817,6 +817,9 @@ class TasksPage(QWidget):
         self.list_column.setContentsMargins(0, 0, 0, 0)
 
         self.detail = TaskDetail()
+        setup = (getattr(og, 'config', None) or {}).get('tasks_page_setup')
+        if callable(setup):
+            setup(self)
         body = QHBoxLayout()
         body.setSpacing(16)
         body.addWidget(list_holder)
@@ -836,6 +839,12 @@ class TasksPage(QWidget):
         communicate.task.connect(self._on_task_event)
         communicate.task_list_updated.connect(self.refresh_tasks)
         self.refresh_tasks()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        # The sections share the column height, so their sizes follow the window.
+        if hasattr(self, 'trigger_section'):
+            self._layout_sections()
 
     # --- building -------------------------------------------------------------
 
@@ -982,17 +991,35 @@ class TasksPage(QWidget):
         trigger_alone = not onetime.shown or not onetime.is_expanded()
 
         target_trigger_max = 16777215
+        target_trigger_min = 0
         if not trigger.is_expanded():
             target_trigger_max = trigger.header.height() + 2
-        elif not trigger_alone:
-            target_trigger_max = min(TRIGGER_LIST_MAX_HEIGHT, trigger.content_height()) + trigger.header.height() + 2
+            target_trigger_min = target_trigger_max
+        else:
+            # The trigger list keeps its own rows readable: the section never
+            # shrinks below its header plus the rows it shows, so a task card and
+            # its switch are never squeezed or cut off.
+            target_trigger_min = trigger.header.height() + min(TRIGGER_LIST_MAX_HEIGHT, trigger.content_height()) + 2
+            if not trigger_alone:
+                target_trigger_max = target_trigger_min
 
         target_onetime_max = 16777215
         if not onetime.is_expanded():
             target_onetime_max = onetime.header.height() + 2
+        elif not trigger_alone:
+            # Keep room for the trigger section so it stays inside the column
+            # instead of being pushed past the bottom of the window.
+            available = self.list_holder.height()
+            if available > 0:
+                target_onetime_max = max(
+                    onetime.header.height() + 2,
+                    available - target_trigger_min - self.list_column.spacing(),
+                )
 
         if trigger.maximumHeight() != target_trigger_max:
             trigger.setMaximumHeight(target_trigger_max)
+        if trigger.minimumHeight() != target_trigger_min:
+            trigger.setMinimumHeight(target_trigger_min)
         if onetime.maximumHeight() != target_onetime_max:
             onetime.setMaximumHeight(target_onetime_max)
 
